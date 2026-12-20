@@ -144,6 +144,8 @@ results/2026*
 # DuckDB / DuckPGQ
 *.duckdb
 *.duckdb.wal
+# Relate
+*.relate/
 
 # Downloaded SNB data and temporary extraction
 social_network-*.tar.*
