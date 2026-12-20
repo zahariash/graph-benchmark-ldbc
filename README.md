@@ -21,6 +21,7 @@ The following systems are compared:
 - lance-graph
 - DuckPGQ (DuckDB with the SQL/PGQ community extension)
 - FalkorDB
+- Relate (measured on different hardware, see [below](#relate))
 - lance-csr (a fork of lance-graph with a CSR adjacency index; its own uv project in [`lance_csr/`](lance_csr/README.md))
 
 ## Setup
@@ -152,7 +153,7 @@ uv run --frozen pytest benchmark_query.py \
 
 Five rounds is a minimum, not an exact count. Query result conversion and printing stay inside the timed functions. Calibration is enabled and warmup is disabled.
 
-Every Neo4j, Kuzu, Ladybug, DuckPGQ and FalkorDB query has a 10-second timeout; set `QUERY_TIMEOUT_SECONDS` to change it. A query that takes longer is treated as broken: it fails with `TimeoutError` instead of being timed, so one bad plan cannot stretch a run of at least five rounds into hours, and `results/compare.py` shows it as `timeout` in the table. The slowest query in the table below takes about one second. Neo4j applies the limit as a transaction timeout, Kuzu and Ladybug use `Connection.set_query_timeout`, DuckPGQ cancels the query from a watchdog thread with DuckDB's `interrupt()`, and FalkorDB passes a per-query `timeout` to `GRAPH.RO_QUERY`. lance-graph 0.5.4 can neither time out nor cancel a query, and the lance-csr runner doesn't set lance-csr's `timeout`, so both run without a limit.
+Every Neo4j, Kuzu, Ladybug, DuckPGQ, FalkorDB and Relate query has a 10-second timeout; set `QUERY_TIMEOUT_SECONDS` to change it. A query that takes longer is treated as broken: it fails with `TimeoutError` instead of being timed, so one bad plan cannot stretch a run of at least five rounds into hours, and `results/compare.py` shows it as `timeout` in the table. The slowest query in the table below takes about one second. Neo4j applies the limit as a transaction timeout, Kuzu and Ladybug use `Connection.set_query_timeout`, DuckPGQ cancels the query from a watchdog thread with DuckDB's `interrupt()`, FalkorDB passes a per-query `timeout` to `GRAPH.RO_QUERY`, and Relate sets `Connection.statement_timeout`. lance-graph 0.5.4 can neither time out nor cancel a query, and the lance-csr runner doesn't set lance-csr's `timeout`, so both run without a limit.
 
 ### Mean query latency
 
@@ -200,3 +201,7 @@ The last row is the geometric mean of each engine's 30 speedup ratios over Neo4j
 ![](results/benchmark_heatmap.png)
 
 FalkorDB's Q30 shows as `timeout` because it exceeds the 10-second limit. Without the limit it averaged 61.9 s over five rounds on the same M5 ([CLI output](results/archived/falkordb-6.0.2-q30-no-limit.txt)): the current planner pairs every person's comments with all of their posts (about 447M candidate pairs) before checking `replyOfPost`. See the [FalkorDB README](falkordb/README.md#results).
+
+### Relate
+
+Relate 1.7.0 was measured on **2026-12-20** on a different machine (AMD Ryzen 9 6900HS, 16 logical CPUs, 30 GiB RAM, Linux, Python 3.13.16), so it is not included in the table above. It runs the same 30 Cypher queries as Neo4j, unmodified, with the same ID and secondary range indexes as FalkorDB. All 30 queries pass their assertions; the slowest is Q11 at 14.4 ms. Relate holds the whole graph in memory: opening the store peaks at about 9.3 GiB RSS. See the [Relate README](relate/README.md#results).
